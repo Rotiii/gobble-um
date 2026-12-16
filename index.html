@@ -954,7 +954,7 @@ function drawMini(){const mini=$('mini'),m=mini.getContext('2d'),[x0,z0]=map.bou
 let hudT=0;
 function hud(){const w=world,end=w.mode==='endless',left=end?w.t:Math.max(0,ROUND-w.t);$('time').textContent=(end?'∞ ':'')+`${Math.floor(left/60)}:${String(Math.floor(left%60)).padStart(2,'0')}`;$('time').classList.toggle('low',!end&&left<20);
   $('size').textContent=`Size ${(w.me.r*2).toFixed(1)} m`;const rank=ranked(w);$('score').textContent=`${w.me.score} pts`;
-  $('board').innerHTML=rank.map((h,i)=>`<div class="${h.me?'me':''}"><span><i style="background:${h.col}"></i>${i+1}. ${esc(h.name)}</span><span>${h.score}</span></div>`).join('');
+  $('board').innerHTML=rank.map((h,i)=>`<div class="${h.me?'me':''}"><span><i style="background:${h.col}"></i>${i+1}. ${esc(h.name)}${i===0&&h.score>0?' 👑':''}</span><span>${h.score}</span></div>`).join('');
   $('eaten').textContent=end?`Things swallowed: ${w.me.cnt||0}`:`Area swallowed: ${(w.me.eatVal/w.totalVal*100).toFixed(1)}%`}
 
 // ---------- camera & loop ----------
@@ -963,10 +963,26 @@ function placeCam(dt,snap){const me=world.me;const tgt=9+me.r*5.2;camD+=(tgt-cam
   cam.position.set(camT.x,camD*1.35,camT.z+camD*.62);cam.lookAt(camT.x,0,camT.z-me.r*.2);
   const sh=sun.shadow.camera,ext=30+camD*1.3;sh.left=-ext;sh.right=ext;sh.top=ext;sh.bottom=-ext;sh.far=600;sh.updateProjectionMatrix();sun.position.set(camT.x+90,180,camT.z+50);sun.target.position.set(camT.x,0,camT.z)}
 let last=performance.now();
+// a gold crown floats over whoever is first on the scoreboard
+let CROWN=null;
+function mkCrown(){const g=new THREE.Group(),gold=new THREE.MeshLambertMaterial({color:'#ffc61a',emissive:'#6b4200'}),
+    gem=c=>new THREE.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:.35});
+  const band=new THREE.Mesh(new THREE.CylinderGeometry(1,.92,.5,28,1,true),new THREE.MeshLambertMaterial({color:'#ffc61a',emissive:'#6b4200',side:THREE.DoubleSide}));band.position.y=.25;g.add(band);
+  for(const y of[0,.5]){const t=new THREE.Mesh(new THREE.TorusGeometry(y?1:.92,.08,8,28),gold);t.rotation.x=Math.PI/2;t.position.y=y;g.add(t)}
+  for(let i=0;i<5;i++){const a=i/5*Math.PI*2,sp=new THREE.Mesh(new THREE.ConeGeometry(.3,.8,4),gold);sp.position.set(Math.cos(a)*.98,.9,Math.sin(a)*.98);g.add(sp);
+    const ball=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),gold);ball.position.set(Math.cos(a)*.98,1.33,Math.sin(a)*.98);g.add(ball);
+    const b=a+Math.PI/5,j=new THREE.Mesh(new THREE.SphereGeometry(.14,10,8),gem(i%2?'#2b7bd6':'#e0233a'));j.position.set(Math.cos(b)*1.0,.25,Math.sin(b)*1.0);j.scale.set(1,1.15,.6);j.lookAt(Math.cos(b)*3,.25,Math.sin(b)*3);g.add(j)}
+  g.visible=false;scene.add(g);return g}
+function placeCrown(dt){const c=CROWN||(CROWN=mkCrown());const top=world&&(state==='play'||state==='end')?ranked(world)[0]:null;
+  if(!top||!top.alive||top.score<=0){c.visible=false;return}
+  // sized and lifted by camera distance so it keeps the same size on screen, just above the name tag
+  const s=camD*.05,t=performance.now()/1000;c.visible=true;c.scale.setScalar(s);
+  c.position.set(top.x,.5+camD*.135+Math.sin(t*3)*.08*s,top.z-top.r-.5);c.rotation.y+=dt*1.2}
 function frame(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
   if(state==='play')step(dt);
   else if(state==='menu'&&world){world.t+=dt;camT.x=world.me.x+Math.sin(world.t*.15)*20}
   placeCam(dt);for(const h of world.holes){h.g.position.set(h.x,0,h.z);const s=Math.max(.01,h.r);h.g.children.forEach((c,i)=>{c.scale.x=s;c.scale.z=s})}
+  placeCrown(dt);
   TEX.water.offset.x+=dt*.012;TEX.water.offset.y+=dt*.005;ren.render(scene,cam);placeLabels();drawMini();if(state==='play'&&(hudT-=dt)<=0){hudT=.2;hud()}
   requestAnimationFrame(frame)}
 function step(dt){update(dt);if(net){netTick(dt);if(!net.isHost)return}if(world.mode==='timed'&&world.t>=ROUND){if(net){flush();send({t:'end'})}finish()}}
