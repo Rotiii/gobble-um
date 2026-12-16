@@ -565,7 +565,17 @@ function buildStatic(){
   m.fillStyle='#79b553';m.fillRect(0,0,mc.width,mc.height);m.setTransform(msx,0,0,msz,-x0*msx,-z0*msz);
   for(const a of areas){m.fillStyle=a.t==='water'?'#4f8068':a.t==='parking'?'#6b7178':a.t==='plaza'?'#c46e55':a.t==='wood'?'#4f9140':'#86c25e';m.beginPath();a.p.forEach((q,i)=>i?m.lineTo(q[0],q[1]):m.moveTo(q[0],q[1]));m.fill()}
   m.strokeStyle='#eee';m.lineCap='round';for(const L of roads){m.lineWidth=L.w;m.beginPath();L.p.forEach((q,i)=>i?m.lineTo(q[0],q[1]):m.moveTo(q[0],q[1]));m.stroke()}
-  S0={g,roads,foot,areas,occ,free,stalls,nearRoad,bpolys,mini:mc,msx,msz};
+  // road network: cut every road where it meets another, so vehicles can turn at junctions
+  const kk=p=>p[0]+','+p[1],uses={};for(const L of roads)for(const p of L.p)uses[kk(p)]=(uses[kk(p)]||0)+1;
+  const segs=[],adj={};
+  for(const L of roads){let cur=[L.p[0]];for(let i=1;i<L.p.length;i++){cur.push(L.p[i]);if(i===L.p.length-1||uses[kk(L.p[i])]>1){
+    segs.push(mkLine(cur,{c:L.c,w:L.w,ow:L.ow,a:kk(cur[0]),b:kk(cur[cur.length-1]),id:segs.length}));cur=[L.p[i]]}}}
+  for(const g2 of segs){(adj[g2.a]=adj[g2.a]||[]).push(g2);if(g2.b!==g2.a)(adj[g2.b]=adj[g2.b]||[]).push(g2)}
+  // bus stops along each piece, and the dead ends at the map edge where traffic drives in and out
+  const stopN=map.nodes.filter(n=>n[0]==='busstop');
+  for(const g2 of segs){g2.stops=[];for(const[,x,z]of stopN){let bd=1e9,bdD=0;for(let d=0;d<=g2.l;d+=2){const q=pointOn(g2,d),dd=Math.hypot(q.x-x,q.z-z);if(dd<bd){bd=dd;bdD=d}}if(bd<12)g2.stops.push(bdD)}}
+  const edge=new Set(Object.keys(adj).filter(k=>{if(adj[k].length!==1)return false;const[x,z]=k.split(',').map(Number);return x<x0+25||x>x1-25||z<z0+25||z>z1-25}));
+  S0={g,roads,segs,adj,edge,foot,areas,occ,free,stalls,nearRoad,bpolys,mini:mc,msx,msz};
 }
 
 // ---------- dynamic world (objects) ----------
@@ -718,17 +728,17 @@ function newWorld(cfg){
   if(kps){const nearK=walk.filter(L=>L.p.some(([x,z])=>Math.hypot(x-kps[1],z-kps[2])<90));for(let i=0;i<120&&nearK.length;i++){const L=pickLine(nearK),d=R()*L.l,q=pointOn(L,d),v=(R()*30)|0;
     put('kid',q.x,q.z,{model:geo('kid'+v,()=>MODELS.kid(v)),shadow:false,mv:{L,d,dir:R()<.5?1:-1,sp:rr(.8,1.5),side:rr(-.8,.8)}})}}
   // moving cars & buses
-  const drive=roads.filter(L=>L.c<=4&&L.l>30);
-  for(let i=0;i<70;i++){const L=pickLine(drive),c=pick(CARC);put('car',0,0,{model:carM(c),mv:{L,d:R()*L.l,dir:R()<.5?1:-1,sp:rr(6,11),side:L.ow?0:L.w*.25}})}
-  const main=roads.filter(L=>L.c<=2&&L.l>60);
+  const{segs}=S0,carRd=segs.filter(L=>L.c<=4&&L.l>12);
+  for(let i=0;i<70;i++){const L=pickLine(carRd),c=pick(CARC);put('car',0,0,{model:carM(c),mv:{L,d:R()*L.l,dir:L.ow||R()<.5?1:-1,sp:rr(6,11),side:L.ow?0:L.w*.25,rn:4,hops:0}})}
+  const main=segs.filter(L=>L.c<=2&&L.l>25);
   // buses: stop points are where a bus stop sits beside the line
-  const stopsOn=L=>{const out=[];for(const[k,x,z]of map.nodes){if(k!=='busstop')continue;let bd=1e9,bdD=0;for(let d=0;d<=L.l;d+=2){const q=pointOn(L,d),dd=Math.hypot(q.x-x,q.z-z);if(dd<bd){bd=dd;bdD=d}}if(bd<12)out.push(bdD)}return out};
-  const bus=(model,label,lines,n,sp,size,val)=>{for(let i=0;i<n&&lines.length;i++){const L=pickLine(lines);
-    const o=put('bus',0,0,{model:geo(model,()=>MODELS[model]()),size,val,mv:{L,d:R()*L.l,dir:R()<.5?1:-1,sp,side:L.ow?0:L.w*.25,stops:stopsOn(L),wait:0,last:-1,tag:label},name:label});}};
-  const campus=roads.filter(L=>L.c<=4&&L.l>50);
-  bus('umbus','UM Shuttle',campus,6,rr(5,7),5.6,30);
-  bus('rapid','Rapid KL T815',main,3,rr(6,8),5.9,32);
-  bus('van','T789 (on-demand van)',main.length?main:campus,4,rr(7,9),2.8,10);
+  // buses: UM shuttles keep to campus roads, Rapid KL to the main roads; all stop at the bus stops on their way
+  const bus=(model,label,lines,rn,n,sp,size,val)=>{for(let i=0;i<n&&lines.length;i++){const L=pickLine(lines);
+    const o=put('bus',0,0,{model:geo(model,()=>MODELS[model]()),size,val,mv:{L,d:R()*L.l,dir:L.ow||R()<.5?1:-1,sp,side:L.ow?0:L.w*.25,rn,hops:0,bus:1,wait:0,last:-1,tag:label},name:label});}};
+  const campus=segs.filter(L=>L.c<=4&&L.l>25);
+  bus('umbus','UM Shuttle',campus,4,6,rr(5,7),5.6,30);
+  bus('rapid','Rapid KL T815',main,2,3,rr(6,8),5.9,32);
+  bus('van','T789 (on-demand van)',main.length?main:campus,main.length?2:4,4,rr(7,9),2.8,10);
   // UM shuttles parked at the bus depot (Terminal Bas JPPHB)
   const dep=map.buildings.find(b=>/^Terminal Bas/.test(b[0]));
   if(dep){const dp=pairs(dep[4]),ang=longAxis(dp),ca=Math.cos(ang),sa=Math.sin(ang);let cx=0,cz=0;for(const q of dp){cx+=q[0];cz+=q[1]}cx/=dp.length;cz/=dp.length;
@@ -743,6 +753,22 @@ function newWorld(cfg){
   finishInst(w);
   return w;
 }
+// a vehicle that runs off the end of its road piece picks the next one at the junction: mostly straight on,
+// sometimes a turn, never against a one-way road, and a U-turn only at a dead end. At the map edge it
+// drives out and comes back in somewhere else. Choices come from a hash of the vehicle and its hop count,
+// so every player in a room sees the same route.
+const hr=(a,b)=>{let h=Math.imul(a+1,374761393)^Math.imul(b+7,668265263);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
+function enter(o,L,dir,over){o.L=L;o.dir=dir;o.d=dir>0?over:L.l-over;o.side=L.ow?0:L.w*.25;o.last=-1;o.hops++}
+function drive(o){const{adj,edge,segs}=S0,L=o.L,dir=o.dir,over=dir>0?o.d-L.l:-o.d,node=dir>0?L.b:L.a;
+  const end=pointOn(L,dir>0?L.l:0),hd=end.a+(dir>0?0:Math.PI),opts=[];let tot=0;
+  for(const s of adj[node]||[])for(const sd of[1,-1]){if((sd>0?s.a:s.b)!==node||s===L||(s.ow&&sd<0)||s.c>o.rn)continue;
+    const a=pointOn(s,sd>0?0:s.l).a+(sd>0?0:Math.PI),t=Math.abs(Math.atan2(Math.sin(a-hd),Math.cos(a-hd))),wt=t<.5?6:t<2.3?2:.3;opts.push([s,sd,wt]);tot+=wt}
+  const r=hr(o.i,o.hops);
+  if(opts.length){let x=r*tot;for(const[s,sd,wt]of opts){x-=wt;if(x<=0){enter(o,s,sd,over);return}}const[s,sd]=opts[opts.length-1];enter(o,s,sd,over);return}
+  if(edge.has(node)){const ins=[...edge].filter(k=>k!==node).flatMap(k=>adj[k].filter(s=>s.c<=o.rn&&(s.a===k||!s.ow)).map(s=>[s,s.a===k?1:-1]));
+    if(ins.length){const[s,sd]=ins[Math.floor(r*ins.length)];enter(o,s,sd,0);o.ry=undefined;return}}
+  if(L.ow){const[s,sd]=[L,1];enter(o,s,sd,0);o.ry=undefined;return}
+  enter(o,L,-dir,over)}
 function spawnPt(w){const[x0,z0,x1,z1]=map.bounds;for(let t=0;t<200;t++){const L=pickLine(S0.foot),q=pointOn(L,R()*L.l);if(q.x<x0+40||q.x>x1-40||q.z<z0+40||q.z>z1-40||[[0,0],[4,0],[-4,0],[0,4],[0,-4]].some(([u,v])=>{const c=S0.occ(q.x+u,q.z+v);return c===2||c===3}))continue;
   if(w.holes.every(h=>!h.alive||Math.hypot(h.x-q.x,h.z-q.z)>h.r+70))return q}return{x:0,z:0}}
 const ringGeo=new THREE.RingGeometry(1,1.09,72).rotateX(-Math.PI/2),rimGeo=new THREE.RingGeometry(1.09,1.16,72).rotateX(-Math.PI/2);
@@ -776,8 +802,15 @@ function update(dt){
   const w=world;w.t+=dt;w.toastT-=dt;const[x0,z0,x1,z1]=map.bounds;
   // movers
   for(const o of w.objs){if(o.st)continue;if(o.grow<1){o.grow=Math.min(1,o.grow+dt/1.2);o.mesh.scale.y=o.sc0*(1-(1-o.grow)**3);touch(o)}
-    if(o.L){if(o.wait>0){o.wait-=dt;continue}const d0=o.d;o.d+=o.sp*o.dir*dt;if(o.stops)for(const s of o.stops)if(s!==o.last&&(d0-s)*(o.d-s)<=0){o.last=s;o.wait=rr(3,5);break}if(o.d<0){o.d=0;o.dir=1}else if(o.d>o.L.l){o.d=o.L.l;o.dir=-1}const q=pointOn(o.L,o.d),nx=-Math.sin(q.a),nz=Math.cos(q.a),sd=o.side*o.dir;
-      o.x=q.x+nx*sd;o.z=q.z+nz*sd;o.mesh.position.x=o.x;o.mesh.position.z=o.z;o.mesh.rotation.y=-(q.a+(o.dir<0?Math.PI:0));
+    if(o.L){if(o.wait>0){o.wait-=dt;continue}const d0=o.d;o.d+=o.sp*o.dir*dt;const st=o.bus?o.L.stops:o.stops;if(st)for(const s of st)if(s!==o.last&&(d0-s)*(o.d-s)<=0){o.last=s;o.wait=rr(3,5);break}
+      if(o.rn){for(let k=0;k<4&&(o.d<0||o.d>o.L.l);k++)drive(o)}else if(o.d<0){o.d=0;o.dir=1}else if(o.d>o.L.l){o.d=o.L.l;o.dir=-1}
+      const q=pointOn(o.L,o.d),nx=-Math.sin(q.a),nz=Math.cos(q.a),sd=o.side*o.dir;
+      // where the lane offset shifts (sharp bends, one-way to two-way, U-turns), glide across instead of jumping
+      if(o.rn){const nx2=q.x+nx*sd,nz2=q.z+nz*sd;const jp=Math.hypot(o.x-nx2,o.z-nz2);if(o.ry!==undefined&&jp>o.sp*dt+.3&&jp<12){o.ox=o.x-nx2;o.oz=o.z-nz2}
+        const k=Math.exp(-dt*5);o.ox=(o.ox||0)*k;o.oz=(o.oz||0)*k;o.x=nx2+o.ox;o.z=nz2+o.oz}else{o.x=q.x+nx*sd;o.z=q.z+nz*sd}
+      o.mesh.position.x=o.x;o.mesh.position.z=o.z;const ry=-(q.a+(o.dir<0?Math.PI:0));
+      // vehicles swing round corners instead of snapping
+      if(o.rn&&o.ry!==undefined){const da=Math.atan2(Math.sin(ry-o.ry),Math.cos(ry-o.ry));o.ry=Math.abs(da)>2.6?ry:o.ry+da*Math.min(1,dt*7)}else o.ry=ry;o.mesh.rotation.y=o.ry;
       if(o.kind==='kid')o.mesh.position.y=Math.abs(Math.sin(w.t*8+o.d))*.06;touch(o)}
     else if(o.swim!==undefined){o.swim+=dt*.3;const nx=o.x+Math.cos(o.swim)*dt*.6,nz=o.z+Math.sin(o.swim)*dt*.6;if(w.lake&&pip(nx,nz,w.lake.p)){o.x=nx;o.z=nz}else o.swim+=2;o.mesh.position.x=o.x;o.mesh.position.z=o.z;o.mesh.rotation.y=-o.swim;touch(o)}
     if(o.wob){o.wob=Math.max(0,o.wob-dt*3);o.mesh.rotation.z=Math.sin(w.t*40)*.03*o.wob;touch(o)}}
@@ -900,7 +933,7 @@ function guestData(m){
     for(const[k,i,j]of m.e){if(k===0){const o=w.objs[j];if(o&&!o.st)fall(w.holes[i],o)}else swallowed(w.holes[i],w.holes[j])}
     m.h.forEach(([x,z,vx,vz,A,al,sc],i)=>{const h=w.holes[i];if(!h)return;h.A=A;h.score=sc;h.net={x,z,vx,vz,at:net.last};
       if(al&&!h.alive){Object.assign(h,{x,z,vx,vz,r:.1});revive(h)}else if(!al&&h.alive)kill(h)});
-    if(m.m)for(const[i,a,b,c]of m.m){const o=w.objs[i];if(!o||o.st)continue;if(o.L){o.d=a;o.dir=b;o.wait=c}else{o.x=a;o.z=b;o.swim=c}}}
+    if(m.m)for(const[i,a,b,c,e,f]of m.m){const o=w.objs[i];if(!o||o.st)continue;if(o.L){if(o.rn&&e>=0&&S0.segs[e]){const L=S0.segs[e];if(L!==o.L){o.L=L;o.side=L.ow?0:L.w*.25;o.last=-1}o.hops=f}o.d=a;o.dir=b;o.wait=c}else{o.x=a;o.z=b;o.swim=c}}}
   else if(m.t==='end'&&state==='play')finish()}
 function begin(cfg){mode='timed';try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
   setup(cfg);state='play';for(const id of['start','end','lobby'])$(id).classList.add('hide');$('quit').textContent='Leave';$('quit').classList.remove('hide');hud();toast('Swallow small things first!')}
@@ -911,7 +944,7 @@ function startRound(){if(!net||!net.isHost)return;const seed=(Math.random()*1e9)
   net.players.forEach((p,i)=>{if(!p.conn)return;world.holes[i].conn=p.conn;p.conn.send({t:'go',seed,players,you:i,n:world.objs.length})})}
 // host: snapshot about 15 times a second, moving things once a second
 function flush(withMovers){const w=world,r=v=>Math.round(v*100)/100;const m={t:'s',T:w.t,e:net.ev,h:w.holes.map(h=>[r(h.x),r(h.z),r(h.vx),r(h.vz),r(h.A),h.alive?1:0,h.score])};net.ev=[];
-  if(withMovers)m.m=w.objs.filter(o=>!o.st&&(o.L||o.swim!==undefined)).map(o=>o.L?[o.i,r(o.d),o.dir,r(o.wait||0)]:[o.i,r(o.x),r(o.z),r(o.swim)]);send(m)}
+  if(withMovers)m.m=w.objs.filter(o=>!o.st&&(o.L||o.swim!==undefined)).map(o=>o.L?[o.i,r(o.d),o.dir,r(o.wait||0),o.rn?o.L.id:-1,o.hops||0]:[o.i,r(o.x),r(o.z),r(o.swim)]);send(m)}
 function netTick(dt){if(net.isHost){net.sync-=dt;if((net.snap-=dt)<=0){net.snap=1/15;const mv=net.sync<=0;if(mv)net.sync=1;flush(mv)}return}
   if((net.send-=dt)<=0){net.send=1/20;send({t:'in',v:localInput()})}
   if(performance.now()-net.last>20000&&!document.hidden)leaveRoom('Lost the connection to the host.')}
