@@ -392,6 +392,34 @@ function treeHouse(a){const R=Math.sqrt(a/Math.PI)*.75,parts=[P(cyl(1.1,1.5,12,1
   const m=new THREE.Mesh(merge(parts),MAT);m.castShadow=true;const g=new THREE.Group();g.add(m);return g}
 // ---------- Blender models (models/*.json = embedded glTF, built by blender/build_models.py) ----------
 const GLBB={},MV='6'; // bump MV whenever the Blender files change, so browsers do not keep old copies
+// two real places get their own models
+function signTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=8;return new THREE.MeshLambertMaterial({map:t,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})}
+const plane=(w,h,o)=>{const g=new THREE.PlaneGeometry(w,h);if(o.rx)g.rotateX(o.rx);if(o.ry)g.rotateY(o.ry);g.translate(o.x||0,o.y||0,o.z||0);return g};
+function kkMart(){const OR='#f47b20',GR='#12833f',W='#f6f5f0',parts=[
+    P(box(7.4,3.3,4.6),W,{y:1.65}),P(box(7.8,.25,5),'#c9ccc8',{y:3.4}),P(box(7.6,.14,5.2),'#9aa19c',{y:.07}),
+    P(box(7.7,.3,.5),OR,{y:3.05,z:2.4}),P(box(7.7,.3,.5),GR,{y:2.15,z:2.4}),
+    P(box(6.8,1.9,.06),'#9fd3e6',{y:1.05,z:2.32})];
+  for(const x of[-3.4,-1.9,-.65,.65,1.9,3.4])parts.push(P(box(.09,1.95,.1),'#3f4a4f',{x,y:1.05,z:2.37}));
+  const G=['#e23b3b','#ffd23f','#2b7bd6','#ffffff','#2fa55a','#f47b20'];
+  for(const x0 of[-3.05,-2.55,-2.1,2.15,2.65,3.1])for(let r=0;r<3;r++)parts.push(P(box(.32,.3,.05),G[(Math.round(x0*7)+r*2+60)%6],{x:x0,y:.5+r*.5,z:2.37}));
+  parts.push(P(box(1.5,.5,.9),'#d63a2f',{x:3,y:.3,z:3}),P(box(1.45,.08,.85),'#cfe8f2',{x:3,y:.6,z:3}));
+  const g=merge(parts),mat=signTex(1024,200,(c,w,h)=>{c.fillStyle='#ffffff';c.fillRect(0,0,w,h);c.fillStyle=OR;c.fillRect(0,0,w,34);c.fillStyle=GR;c.fillRect(0,h-34,w,34);
+    c.textBaseline='middle';c.textAlign='left';c.font='italic 900 124px Arial,sans-serif';c.fillStyle='#d7262f';c.fillText('KK',56,104);c.font='900 76px Arial,sans-serif';c.fillStyle=GR;c.fillText('SUPER MART',270,104);c.fillStyle=OR;c.font='900 58px Arial,sans-serif';c.fillText('24 JAM',800,104)});
+  // fascia over the glass front, and the same sign laid on the roof so it reads from above
+  g.userData.extra=[{geo:plane(7.3,.95,{y:2.6,z:2.68}),mat},{geo:plane(6.6,1.29,{y:3.54,z:.2,rx:-Math.PI/2}),mat}];return g}
+function umcStop(a){const NAVY='#1f3c88',GOLD='#f2c400',parts=[P(box(9,.16,2.9),'#b9bcb6',{y:.08}),
+    P(box(9.2,.2,2.9),NAVY,{y:3.05}),P(box(9.24,.12,2.94),GOLD,{y:2.9}),
+    P(box(8.6,.55,.08),'#e9ecee',{y:2.0,z:-1.15}),P(box(8.6,.9,.04),'#bfe3f0',{y:1.2,z:-1.16})];
+  for(const x of[-4.3,-1.45,1.45,4.3]){parts.push(P(box(.14,2.9,.14),'#5d666d',{x,y:1.45,z:-1.15}),P(box(.14,2.9,.14),'#5d666d',{x,y:1.45,z:1.0}))}
+  for(const x of[-2.9,0,2.9])parts.push(P(box(2.1,.1,.5),'#a56f45',{x,y:.62,z:-.7}),P(box(2.1,.4,.08),'#a56f45',{x,y:1.0,z:-.98}),P(box(.1,.55,.4),'#5d666d',{x:x-.85,y:.33,z:-.7}),P(box(.1,.55,.4),'#5d666d',{x:x+.85,y:.33,z:-.7}));
+  const mat=signTex(1024,256,(c,w,h)=>{c.fillStyle=NAVY;c.fillRect(0,0,w,h);c.fillStyle=GOLD;c.fillRect(0,0,w,18);c.fillRect(0,h-18,w,18);c.textAlign='center';c.textBaseline='middle';
+    c.fillStyle='#ffffff';c.font='900 112px Arial,sans-serif';c.fillText('UM CENTRAL',w/2,100);c.fillStyle=GOLD;c.font='700 62px Arial,sans-serif';c.fillText('HENTIAN BAS · BUS STOP',w/2,188)});
+  for(const q of parts)q.rotateY(a);
+  // a totem beside the shelter that faces the camera
+  const tx=Math.cos(a)*5.3,tz=-Math.sin(a)*5.3;parts.push(P(box(.18,3.4,.18),'#5d666d',{x:tx,y:1.7,z:tz}),P(box(3.3,.94,.14),NAVY,{x:tx,y:3.7,z:tz}));
+  const g=merge(parts);let roof=((a+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2;
+  const lie=new THREE.PlaneGeometry(6.4,1.6);lie.rotateX(-Math.PI/2);lie.rotateY(roof);lie.translate(0,3.17,0);
+  g.userData.extra=[{geo:plane(3.2,.84,{x:tx,y:3.7,z:tz+.1}),mat},{geo:lie,mat}];return g}
 function decalTex(id){const c=document.createElement('canvas'),g=c.getContext('2d'),S=(w,h)=>{c.width=w;c.height=h},T=(s,x,y,font,col)=>{g.font=font;g.fillStyle=col;g.fillText(s,x,y)};g.textBaseline='middle';
   if(id==='um'){S(1024,54);g.textBaseline='middle';g.textAlign='center';T('UNIVERSITI MALAYA',512,29,'900 44px Arial,sans-serif','#1f3c88')}
   else if(id==='rapid'){S(512,62);g.fillStyle='#f2f1ec';g.fillRect(0,0,512,62);g.textBaseline='middle';T('rapid',40,32,'italic 900 50px Arial,sans-serif','#d7262f');T('KL',176,32,'italic 900 50px Arial,sans-serif','#1d4f9c')}
@@ -506,16 +534,19 @@ function buildStatic(){
     let t=((x-a[0])*dx+(z-a[1])*dz)/l2;t=Math.max(0,Math.min(1,t));const qx=a[0]+dx*t,qz=a[1]+dz*t,d=Math.hypot(x-qx,z-qz);if(d<bd){bd=d;best={L,x:qx,z:qz,a:Math.atan2(dz,dx),d}}}}return best};
   for(const[k,x,z]of map.nodes){if(k!=='crossing')continue;const r=nearRoad(x,z);if(!r||r.d>4)continue;const nx=-Math.sin(r.a),nz=Math.cos(r.a);
     for(let s=-r.L.w/2+.6;s<r.L.w/2-.3;s+=1)quadAt(fm,r.x+Math.cos(r.a)*0+nx*s,r.z+nz*s,r.a,3.2,.5,.2,'#f4f4f4')}
-  // occupancy raster (1 m)
-  const RW_=Math.ceil(x1-x0+2*MG),RH_=Math.ceil(z1-z0+2*MG),oc=document.createElement('canvas');oc.width=RW_;oc.height=RH_;const o=oc.getContext('2d');
-  o.translate(MG-x0,MG-z0);o.lineCap='round';o.lineJoin='round';
-  const fillP=(p,v)=>{o.fillStyle=`rgb(${v*30},0,0)`;o.beginPath();o.moveTo(p[0][0],p[0][1]);for(const q of p)o.lineTo(q[0],q[1]);o.closePath();o.fill()};
-  const strokeL=(p,wd,v)=>{o.strokeStyle=`rgb(${v*30},0,0)`;o.lineWidth=wd;o.beginPath();o.moveTo(p[0][0],p[0][1]);for(const q of p)o.lineTo(q[0],q[1]);o.stroke()};
+  // occupancy raster (1 m), computed in plain JS: canvas anti-aliasing differs between browsers,
+  // and every player in a room has to place exactly the same objects
+  const RW_=Math.ceil(x1-x0+2*MG),RH_=Math.ceil(z1-z0+2*MG),od=new Uint8Array(RW_*RH_),OX=x0-MG+.5,OZ=z0-MG+.5;
+  const fillP=(p,v)=>{let a=1e9,b=-1e9;for(const q of p){a=Math.min(a,q[1]);b=Math.max(b,q[1])}
+    for(let j=Math.max(0,Math.ceil(a-OZ));j<Math.min(RH_,b-OZ);j++){const z=OZ+j,xs=[];for(let k=0;k<p.length;k++){const A=p[k],B=p[(k+1)%p.length];if((A[1]>z)!==(B[1]>z))xs.push(A[0]+(B[0]-A[0])*(z-A[1])/(B[1]-A[1]))}
+      xs.sort((m,n)=>m-n);for(let k=0;k+1<xs.length;k+=2)for(let i=Math.max(0,Math.ceil(xs[k]-OX));i<Math.min(RW_,xs[k+1]-OX);i++)od[j*RW_+i]=v}strokeL([...p,p[0]],0,v)};
+  const strokeL=(p,wd,v)=>{const h=wd/2+.5; /* any cell a shape touches counts */for(let k=1;k<p.length;k++){const[ax,az]=p[k-1],[bx,bz]=p[k],dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz||1;
+    for(let j=Math.max(0,Math.ceil(Math.min(az,bz)-h-OZ));j<=Math.min(RH_-1,Math.max(az,bz)+h-OZ);j++)for(let i=Math.max(0,Math.ceil(Math.min(ax,bx)-h-OX));i<=Math.min(RW_-1,Math.max(ax,bx)+h-OX);i++){
+      const x=OX+i-ax,z=OZ+j-az,t=Math.max(0,Math.min(1,(x*dx+z*dz)/l2)),u=x-t*dx,w=z-t*dz;if(u*u+w*w<=h*h)od[j*RW_+i]=v}}};
   for(const a of areas){if(a.t==='plaza')fillP(a.p,5);if(a.t==='parking')fillP(a.p,4);if(a.t==='water')fillP(a.p,3)}if(fore)fillP(fore,5);
   for(const L of foot)strokeL(L.p,2.4,6);for(const L of roads){if(L.c<=2)for(const sd of[-1,1])strokeL(offsetLine(L.p,sd*(L.w/2+1.5)),2.6,6);strokeL(L.p,L.w+1.5,1)}
   const bpolys=map.buildings.map(b=>pairs(b[4]));for(const p of bpolys)fillP(p,2);
-  const od=o.getImageData(0,0,RW_,RH_).data;
-  const occ=(x,z)=>{const i=Math.round(x-x0+MG),j=Math.round(z-z0+MG);if(i<0||j<0||i>=RW_||j>=RH_)return 9;return Math.round(od[(j*RW_+i)*4]/30)};
+  const occ=(x,z)=>{const i=Math.round(x-x0+MG),j=Math.round(z-z0+MG);if(i<0||j<0||i>=RW_||j>=RH_)return 9;return od[j*RW_+i]};
   const free=(x,z,r=1)=>occ(x,z)===0&&occ(x+r,z)===0&&occ(x-r,z)===0&&occ(x,z+r)===0&&occ(x,z-r)===0;
   // parking stalls
   const stalls=[];
@@ -591,7 +622,7 @@ function newWorld(cfg){
   const VAL={hedge:.6,flowers:.5,bollard:.25,rock:.3,reed:.15,picnic:1.2,sign:.3,elec:.6,planter:.8,bush:.7,kid:.8,goose:.6,bin:.5,bench:1,lamp:.7,signal:.9,bike:1.6,umb:1.3,shrub:.8,car:6,palm:4,stop:8,kiosk:14,bus:30,fountain:5,kayak:1.5,flag:1.5,booth:4,canopy:5,tent:80};
   const SZ={hedge:1.2,flowers:1.1,bollard:.15,rock:.7,reed:.4,picnic:1.1,sign:.4,elec:.65,planter:.9,bush:1.1,kid:.3,goose:.45,bin:.35,bench:1,lamp:.6,signal:.6,bike:1,umb:1.4,shrub:.9,car:2.3,palm:1.8,stop:2.6,kiosk:2.2,bus:5.6,fountain:1.6,kayak:1.7,flag:1.2,booth:1.6,canopy:2.8,tent:10};
   const carM=c=>{const t=(R()*3)|0;return geo('car'+c+t,()=>MODELS.car(c,t))};
-  const put=(k,x,z,o={})=>obj(w,k,o.model||geo(k,()=>MODELS[k]()),x,z,Object.assign({size:SZ[k]*(o.sc||1),val:VAL[k]*(o.sc||1)**2},o));
+  const clear=[];const put0=(k,x,z,o)=>obj(w,k,o.model,x,z,o);const put=(k,x,z,o={})=>(k!=='kid'&&!o.mv&&clear.some(c=>Math.hypot(x-c[0],z-c[1])<c[2]))?null:obj(w,k,o.model||geo(k,()=>MODELS[k]()),x,z,Object.assign({size:SZ[k]*(o.sc||1),val:VAL[k]*(o.sc||1)**2},o));
   // trees
   for(const[k,x,z]of map.nodes)if(k==='tree')put('rain',x,z,{model:geo('rain'+(x|0)%3,()=>MODELS.rain(Math.abs(x|0)%3)),size:4.2,val:12});
   let nt=0;
@@ -611,12 +642,21 @@ function newWorld(cfg){
   for(const[k,x,z]of map.nodes)if(k==='signal')sigs.push([x,z]);
   for(const[x,z]of sigs.slice(0,14)){for(const[dx,dz]of[[1,1],[-1,-1]]){const r=nearRoad(x,z,4),off=(r?r.L.w/2:4)+1.5;const px=x+dx*off,pz=z+dz*off;if(inB(px,pz))put('signal',px,pz,{ry:R()*6})}}
   // bus stops
+  const roofs=w.objs.filter(o=>o.kind==='bld'&&o.p),open=(x,z)=>inB(x,z)&&occ(x,z)!==2&&occ(x,z)!==3&&!roofs.some(b=>pip(x,z,b.p));
+  // nearest spot to (x,z) whose footprint (half-length hl along, half-depth hd across) is clear of roads and roofs
+  const openSpot=(x,z,at,hl,hd)=>{for(let d=0;d<=45;d+=1.5)for(let k=0;k<(d?24:1);k++){const an=k/24*6.283,c=at(x+Math.cos(an)*d,z+Math.sin(an)*d);if(!c)continue;const[px,pz,ux,uz]=c;let ok=true;
+      for(let u=-1;u<=1&&ok;u+=.25)for(let v=-1;v<=1&&ok;v+=.5)if(!open(px+ux*u*hl-uz*v*hd,pz+uz*u*hl+ux*v*hd))ok=false;if(ok)return[px,pz]}return null};
   for(const[k,x,z,name]of map.nodes){if(k!=='busstop')continue;const r=nearRoad(x,z,4);let px=x,pz=z,ry=0;if(r){const nx=-Math.sin(r.a),nz=Math.cos(r.a),sd=((x-r.x)*nx+(z-r.z)*nz)>=0?1:-1;
       px=r.x+nx*sd*(r.L.w/2+2.2);pz=r.z+nz*sd*(r.L.w/2+2.2);ry=-r.a+(sd>0?Math.PI:0)}
+    if(name==='UM Central'&&r){const t=r.a,tx=Math.cos(t),tz=Math.sin(t),sd=((x-r.x)*-tz+(z-r.z)*tx)>=0?1:-1;
+      const[qx,qz]=openSpot(x,z,(cx,cz)=>{const q=nearRoad(cx,cz,4);if(!q)return null;const nx=-Math.sin(q.a),nz=Math.cos(q.a),s=((cx-q.x)*nx+(cz-q.z)*nz)>=0?1:-1;return[q.x+nx*s*(q.L.w/2+2.4),q.z+nz*s*(q.L.w/2+2.4),Math.cos(q.a),Math.sin(q.a)]},5.5,1.6)||[px,pz];
+      const q=nearRoad(qx,qz,4),s2=((qx-q.x)*-Math.sin(q.a)+(qz-q.z)*Math.cos(q.a))>=0?1:-1,a=-q.a+(s2>0?Math.PI:0);
+      clear.push([qx,qz,10]);put0('stop',qx,qz,{model:geo('umcstop',()=>umcStop(a)),size:4.6,val:24,name:'Bus stop UM Central'});continue}
     if(inB(px,pz))put('stop',px,pz,{ry,name:'Bus stop '+name})}
   // cafes & shops
+  {const kk=map.nodes.find(n=>n[3]==='KK Super Mart');if(kk&&inB(kk[1],kk[2])){const q=openSpot(kk[1],kk[2],(cx,cz)=>{for(let dx=-4;dx<=4;dx+=2)for(let dz=3;dz<=17;dz+=2)if(roofs.some(r=>pip(cx+dx,cz+dz,r.p)))return null;const rd=nearRoad(cx,cz,9);if(rd&&[[-4,0],[4,0],[0,3],[0,-3],[0,0]].some(([u,v])=>{const n=nearRoad(cx+u,cz+v,9);return n&&Math.hypot(cx+u-n.x,cz+v-n.z)<n.L.w/2+.5}))return null;return[cx,cz,1,0]},4.6,3.6);if(q){clear.push([q[0],q[1],7.5]);put0('kiosk',q[0],q[1],{model:geo('kkmart',kkMart),size:5.6,val:40,name:'KK Super Mart'})}}}
   const KC=['#e2584b','#2f9e6b','#f2a541','#3a7bd5','#8e5cd9','#d94f8a'];
-  for(const[k,x,z,name]of map.nodes){if(k!=='cafe'&&k!=='shop'&&k!=='atm')continue;if(!inB(x,z))continue;
+  for(const[k,x,z,name]of map.nodes){if((k!=='cafe'&&k!=='shop'&&k!=='atm')||name==='KK Super Mart')continue;if(!inB(x,z))continue;
     // nearest free spot
     let sx=x,sz=z,found=free(x,z,1.5);for(let t=0;t<40&&!found;t++){const a=R()*6.28,d=3+t*.4;sx=x+Math.cos(a)*d;sz=z+Math.sin(a)*d;found=free(sx,sz,1.5)}if(!found)continue;
     const col=pick(KC);
@@ -834,13 +874,13 @@ function createRoom(tries=0){if(net)return;const code=Array.from({length:5},()=>
         p={name:clean(m.name),col,conn:c};n.players.push(p);hostLobby()}
       else if(m.t==='in'&&p&&Array.isArray(m.v)&&state==='play'){const h=world.holes.find(h=>h.conn===c);if(h){const v=m.v.map(Number);if(v.every(Number.isFinite)){h.inp=[v[0],v[1],Math.max(0,Math.min(1,v[2]))];h.inpAt=performance.now()}}}
       else if(m.t==='bye')drop()});
-    c.on('close',drop);c.on('error',drop);c.on('iceStateChanged',s=>{if(s==='failed'||s==='closed'||s==='disconnected')drop()})});
+    c.on('close',drop);c.on('error',drop);c.on('iceStateChanged',s=>{if(s==='failed'||s==='closed')drop();else if(s==='disconnected')setTimeout(()=>{const pc=c.peerConnection;if(!pc||pc.iceConnectionState==='disconnected'||pc.iceConnectionState==='failed')drop()},20000)})});
   peer.on('error',e=>{if(net!==n)return;if(e.type==='unavailable-id'&&tries<4){net=null;peer.destroy();createRoom(tries+1)}else if(!peer.open)leaveRoom('Could not create a room ('+e.type+'). Try again.')});
   peer.on('disconnected',()=>{if(net===n&&!peer.destroyed)setTimeout(()=>{if(net===n&&!peer.destroyed)peer.reconnect()},2000)})}
 function joinRoom(){if(net)return;const code=$('code').value.trim().toUpperCase();if(code.length!==5){say('Enter the 5-character room code.');return}
   const peer=newPeer();if(!peer)return;const n=net={peer,code,isHost:false,roster:[],last:0,send:0};say('Joining…');
   const fail=s=>{if(net===n)leaveRoom(s)};
-  n.timer=setTimeout(()=>fail('Could not connect. Check the code, or try another network.'),15000);
+  n.timer=setTimeout(()=>fail('Could not connect. Check the code, or try another network.'),30000);
   peer.on('open',()=>{const c=n.conn=peer.connect(PRE+code,{reliable:true});
     c.on('open',()=>c.send({t:'join',name:myName(),col:myColor}));
     c.on('data',m=>{if(net===n)guestData(m)});c.on('close',()=>fail('The host left the room.'));c.on('iceStateChanged',s=>{if(s==='failed')fail('Lost the connection to the host.')})});
@@ -849,7 +889,7 @@ function guestData(m){
   if(m.t==='no')leaveRoom(m.why);
   else if(m.t==='lobby'){clearTimeout(net.timer);net.roster=m.players;say('');if(state==='menu')showLobby()}
   else if(m.t==='back')showLobby();
-  else if(m.t==='go'){clearTimeout(net.timer);net.last=performance.now();begin(m);if(world.objs.length!==m.n)leaveRoom('Your game did not match the host. Both of you should reload the page.')}
+  else if(m.t==='go'){clearTimeout(net.timer);net.last=performance.now();begin(m);net.last=performance.now();if(world.objs.length!==m.n)leaveRoom('Your game did not match the host. Both of you should reload the page.')}
   else if(m.t==='s'&&state==='play'){const w=world;net.last=performance.now();w.t=m.T;
     for(const[k,i,j]of m.e){if(k===0){const o=w.objs[j];if(o&&!o.st)fall(w.holes[i],o)}else swallowed(w.holes[i],w.holes[j])}
     m.h.forEach(([x,z,vx,vz,A,al,sc],i)=>{const h=w.holes[i];if(!h)return;h.A=A;h.score=sc;h.net={x,z,vx,vz,at:net.last};
@@ -868,7 +908,7 @@ function flush(withMovers){const w=world,r=v=>Math.round(v*100)/100;const m={t:'
   if(withMovers)m.m=w.objs.filter(o=>!o.st&&(o.L||o.swim!==undefined)).map(o=>o.L?[o.i,r(o.d),o.dir,r(o.wait||0)]:[o.i,r(o.x),r(o.z),r(o.swim)]);send(m)}
 function netTick(dt){if(net.isHost){net.sync-=dt;if((net.snap-=dt)<=0){net.snap=1/15;const mv=net.sync<=0;if(mv)net.sync=1;flush(mv)}return}
   if((net.send-=dt)<=0){net.send=1/20;send({t:'in',v:localInput()})}
-  if(performance.now()-net.last>10000&&!document.hidden)leaveRoom('Lost the connection to the host.')}
+  if(performance.now()-net.last>20000&&!document.hidden)leaveRoom('Lost the connection to the host.')}
 // guest: predict your own hole, ease every hole toward what the host says
 function follow(w,dt){const now=performance.now();for(const h of w.holes){if(!h.alive)continue;
     if(h.me){const[dx,dz,mag]=localInput();steer(h,dx,dz,dt,mag)}else if(h.net){h.vx=h.net.vx;h.vz=h.net.vz}
@@ -943,7 +983,7 @@ $('play').addEventListener('click',()=>start('timed'));$('endless').addEventList
 $('nm').addEventListener('keydown',e=>{if(e.key==='Enter'&&map&&!net&&!$('code').value)start('timed')});
 $('mute').addEventListener('click',()=>{mute=!mute;$('mute').textContent=mute?'OFF':'SND'});
 try{const b=localStorage.getItem('gobbleUMscore');if(b)$('best').textContent=`Your best score: ${b}`}catch(e){}
-document.addEventListener('visibilitychange',()=>{last=performance.now()});(async()=>{try{$('load').textContent='Loading campus map…';const res=await fetch('map.json');const rd=res.body.getReader();let got=0,ch=[];
+document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden||!net)return;net.last=performance.now();if(net.isHost&&net.peer.disconnected&&!net.peer.destroyed)net.peer.reconnect()});(async()=>{try{$('load').textContent='Loading campus map…';const res=await fetch('map.json');const rd=res.body.getReader();let got=0,ch=[];
   for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('load').textContent=`Loading campus map… ${Math.round(got/1024)} KB`}
   const buf=new Uint8Array(got);let o=0;for(const c of ch){buf.set(c,o);o+=c.length}map=JSON.parse(new TextDecoder().decode(buf));
   await loadGLB();$('load').textContent='Building Tasik Varsiti and KPS…';await new Promise(r=>setTimeout(r,30));
