@@ -54,6 +54,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #2e7dff;outline-offse
 .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0 4px;max-height:140px;overflow:auto}
 .chips span{background:#e3f6b4;border-radius:999px;padding:2px 10px;font-size:13px}
 #code{width:150px;text-transform:uppercase}#online .go{margin-top:0}
+.go:disabled{opacity:.5;cursor:wait}
 #load{font-weight:700;color:var(--leaf)}
 .credit{position:fixed;right:64px;bottom:14px;font-size:11px;color:#fff;text-shadow:0 1px 2px #000;pointer-events:auto}
 .credit a{color:inherit}
@@ -861,7 +862,12 @@ function hostLobby(){net.roster=net.players.map(p=>({name:p.name,col:p.col}));se
 function leaveRoom(msg){const n=net;net=null;if(n){clearTimeout(n.timer);try{n.peer.destroy()}catch(e){}}
   for(const id of['lobby','end'])$(id).classList.add('hide');$('quit').classList.add('hide');$('quit').textContent='End run';$('start').classList.remove('hide');say(msg||'');
   state='menu';setup()}
-function newPeer(id){if(!window.Peer){say('Online play could not load. Check your connection and reload.');return null}return id?new Peer(id):new Peer()}
+// STUN finds each player's public address; TURN (from api/ice) relays the game when two networks
+// cannot reach each other directly, such as mobile data and campus Wi-Fi
+let ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
+async function loadIce(){try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),4000);const r=await fetch('api/ice',{signal:ac.signal});clearTimeout(t);
+  if(!r.ok)return;const d=await r.json();if(Array.isArray(d.iceServers)&&d.iceServers.length)ICE=d.iceServers}catch(e){}}
+function newPeer(id){if(!window.Peer){say('Online play could not load. Check your connection and reload.');return null}const o={config:{iceServers:ICE}};return id?new Peer(id,o):new Peer(o)}
 function createRoom(tries=0){if(net)return;const code=Array.from({length:5},()=>ABC[Math.random()*ABC.length|0]).join('');const peer=newPeer(PRE+code);if(!peer)return;
   const n=net={peer,code,isHost:true,players:[{name:myName(),col:myColor}],ev:[],snap:0,sync:0};say('Creating room…');
   peer.on('open',()=>{if(net!==n)return;say('');hostLobby();showLobby()});
@@ -914,7 +920,7 @@ function follow(w,dt){const now=performance.now();for(const h of w.holes){if(!h.
     if(h.me){const[dx,dz,mag]=localInput();steer(h,dx,dz,dt,mag)}else if(h.net){h.vx=h.net.vx;h.vz=h.net.vz}
     h.x+=h.vx*dt;h.z+=h.vz*dt;h.r+=(Math.sqrt(h.A)-h.r)*Math.min(1,dt*3);
     if(h.net){const age=Math.min(.25,(now-h.net.at)/1000+.05),ex=h.net.x+h.net.vx*age-h.x,ez=h.net.z+h.net.vz*age-h.z,k=Math.hypot(ex,ez)>12?1:Math.min(1,dt*(h.me?3:10));h.x+=ex*k;h.z+=ez*k}}}
-function initOnline(){$('online').classList.remove('hide');
+function initOnline(){$('online').classList.remove('hide');for(const b of['host','join'])$(b).disabled=true;loadIce().finally(()=>{for(const b of['host','join'])$(b).disabled=false});
   $('host').addEventListener('click',()=>createRoom());$('join').addEventListener('click',joinRoom);$('code').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom()});
   $('mpStart').addEventListener('click',startRound);for(const id of['leave','leave2'])$(id).addEventListener('click',()=>{send({t:'bye'});leaveRoom()});
   $('backRoom').addEventListener('click',()=>{if(!net||!net.isHost)return;send({t:'back'});showLobby();hostLobby()});
