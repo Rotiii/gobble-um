@@ -18,4 +18,7 @@ Environment variables:
 | Name | What it is for |
 | --- | --- |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Leaderboard database (added by the Upstash integration) |
-| `CF_TURN_KEY_ID`, `CF_TURN_API_TOKEN` | Cloudflare Realtime TURN key. Optional: without it, players on different networks may not be able to join each other |
+| `TURN_URL`, `TURN_USERNAME`, `TURN_PASSWORD` | TURN server with a fixed login (ExpressTURN, Metered, ...). `TURN_URL` can be `host:port` |
+| `CF_TURN_KEY_ID`, `CF_TURN_API_TOKEN` | Or a Cloudflare Realtime TURN key |
+
+TURN is optional, but without it players on different networks, or on iPhones, may not be able to join each other.
