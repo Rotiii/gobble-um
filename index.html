@@ -1062,11 +1062,27 @@ function placeCrown(dt){const c=CROWN||(CROWN=mkCrown());const top=world&&(state
   // sized and lifted by camera distance so it keeps the same size on screen, just above the name tag
   const s=camD*.05,t=performance.now()/1000;c.visible=true;c.scale.setScalar(s);
   c.position.set(top.x,.5+camD*.135+Math.sin(t*3)*.08*s,top.z-top.r-.5);c.rotation.y+=dt*1.2}
+// a building too big to swallow turns see-through while it hides your hole, so you can still see where you are
+const FADE_SEE=.32;
+function hidesMe(o,h){const H=o.dtcH||o.h||8,r=h.r+.6,back=H*.46+r;
+  if(h.x+r<o.bb[0]||h.x-r>o.bb[2]||h.z+back<o.bb[1]||h.z-r>o.bb[3])return false;
+  for(let dz=-r;dz<=back;dz+=Math.max(1,r*.5))for(const dx of[-r*.7,0,r*.7])if(pip(h.x+dx-o.x0,h.z+dz-o.z0,o.lp))return true;return false}
+function fadeBlds(dt){const w=world,h=w&&w.me;if(!h)return;
+  for(const o of w.objs){if(o.kind!=='bld')continue;
+    if(!o.bb){let a=1e9,b=1e9,c=-1e9,d=-1e9;o.lp=o.p.map(([x,z])=>{a=Math.min(a,x);b=Math.min(b,z);c=Math.max(c,x);d=Math.max(d,z);return[x-o.x0,z-o.z0]});o.bb=[a,b,c,d]}
+    const want=state==='play'&&h.alive&&!o.st&&!fits(h,o)&&hidesMe(o,h)?1:0,f0=o.fa||0;
+    if(!f0&&!want)continue;
+    o.fa=want?Math.min(1,f0+dt*4):Math.max(0,f0-dt*3);
+    if(!o.fm){o.fm=new Map();o.mesh.traverse(m=>{if(!m.material)return;m.userData.m0=m.material;
+      const cl=x=>{if(!o.fm.has(x)){const c=x.clone();c.transparent=true;c.depthWrite=false;o.fm.set(x,c)}return o.fm.get(x)};
+      m.userData.m1=Array.isArray(m.material)?m.material.map(cl):cl(m.material)})}
+    const op=1-(1-FADE_SEE)*o.fa;for(const[x,c]of o.fm)c.opacity=(x.opacity??1)*op;
+    o.mesh.traverse(m=>{if(m.userData.m0)m.material=o.fa>0?m.userData.m1:m.userData.m0})}}
 function frame(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
   if(state==='play')step(dt);
   else if(state==='menu'&&world){world.t+=dt;camT.x=world.me.x+Math.sin(world.t*.15)*20}
   placeCam(dt);for(const h of world.holes){h.g.position.set(h.x,0,h.z);const s=Math.max(.01,h.r);h.g.children.forEach((c,i)=>{c.scale.x=s;c.scale.z=s})}
-  placeCrown(dt);
+  placeCrown(dt);fadeBlds(dt);
   TEX.water.offset.x+=dt*.012;TEX.water.offset.y+=dt*.005;ren.render(scene,cam);placeLabels();drawMini();if(state==='play'&&(hudT-=dt)<=0){hudT=.2;hud()}
   requestAnimationFrame(frame)}
 function step(dt){update(dt);if(net){netTick(dt);if(!net.isHost)return}if(world.mode==='timed'&&world.t>=ROUND){if(net){flush();send({t:'end'})}finish()}}
