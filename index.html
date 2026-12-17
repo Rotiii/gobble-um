@@ -32,6 +32,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#9fd3f5;font:16px/1.4 
 #labels .lm{font-size:15px;background:rgba(22,36,26,.7);padding:0 10px;border-radius:999px;text-shadow:none}
 #labels .hn{font-size:15px}
 #labels .bus{font-size:11px;padding:1px 6px;border-radius:4px;text-shadow:none;letter-spacing:.3px}
+#labels .rt{display:inline-block;margin-left:4px;padding:0 4px;border-radius:3px;background:#f2c400;color:#1d2833;font-size:10px;text-shadow:none;vertical-align:1px}
 #labels .bus.rk{background:#d7262f}#labels .bus.um{background:#f2c400;color:#1d2833}#labels .bus.dr{background:#d81b7a}
 #mute{position:fixed;right:12px;bottom:12px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(22,36,26,.78);color:#fff;font:700 13px "Baloo 2",sans-serif;cursor:pointer}
 .ov{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 50% 40%,rgba(31,92,58,.35),rgba(10,20,14,.8))}
@@ -812,7 +813,7 @@ function buildRoutes(segs,adj){
     C:[UMC,LIB,PAS,{out:EO,off:40},{in:EI},UMC],D:[UMC,LIB,FPP,{out:W,off:30},{in:W},FPP,UMC],E:[UMC,LIB,{out:NW,off:20},{in:NW},UMC]};
   const out=[];for(const rn in spec){const sp=spec[rn];if(!sp.every(i=>!i.stop||stopAt[i.stop])||!sp.every(i=>!(i.out||i.in)||adj[i.out||i.in]))continue;
     // build twice so the bus leaves UM Central facing the way it arrived
-    const a=build(sp);if(!a)continue;const b=build(sp,a.dir)||a;out.push([rn,b.legs])}
+    const a=build(sp);if(!a)continue;const b=build(sp,a.dir)||a;out.push([rn,b.legs]);for(const i of sp)if(i.stop&&!(STOPRT[i.stop]||=[]).includes(rn))STOPRT[i.stop].push(rn)}
   return out}
 // move a route bus along its legs; it waits at its stops and is out of sight while it serves the off-map ones
 function nextLeg(o){o.leg=(o.leg+1)%o.legs.length;const g=o.legs[o.leg];if(g.off){o.wait=g.off;o.hide=1;return}o.L=g.s;o.dir=g.dir;o.d=g.d0;o.side=g.s.ow?0:g.s.w*.25}
@@ -1018,14 +1019,15 @@ function initOnline(){$('online').classList.remove('hide');for(const b of['host'
 // ---------- labels / toasts / hud ----------
 function toast(s,bad){if(!bad&&world.toastT>0&&$('toasts').children.length>=3)return;world.toastT=.4;const d=document.createElement('div');d.className='toast'+(bad?' bad':'');d.textContent=s;$('toasts').appendChild(d);
   while($('toasts').children.length>3)$('toasts').firstChild.remove();setTimeout(()=>d.remove(),2000)}
-let LMS=[];
+let LMS=[];const STOPRT={}; // which UM bus routes call at each stop, filled in by buildRoutes
 function buildLabels(){for(const l of LMS)l.el.remove();LMS=[];
   const add=(t,x,z,y,o,cls)=>{const el=document.createElement('div');el.textContent=t;if(cls)el.className=cls;$('labels').appendChild(el);LMS.push({el,x,z,y,o})};
   if(world.lake){let cx=0,cz=0;for(const[x,z]of world.lake.p){cx+=x;cz+=z}add('Tasik Varsiti',cx/world.lake.p.length,cz/world.lake.p.length,2,null,'lm')}
   const kpsB=world.objs.filter(o=>/^KPS Block/.test(o.name));if(kpsB.length){let cx=0,cz=0;for(const o of kpsB){cx+=o.x;cz+=o.z}add('KPS · Kompleks Perdanasiswa',cx/kpsB.length,cz/kpsB.length,22,kpsB[0],'lm')}
   for(const o of world.objs)if(o.tag)add(o.tag==='Rapid KL T815'?'T815':o.tag==='UM Shuttle'?'UM Bus '+(o.route||''):'T789',o.x,o.z,4.4,o,'bus '+(o.tag==='Rapid KL T815'?'rk':o.tag==='UM Shuttle'?'um':'dr'));
   for(const o of world.objs){if(o.kind==='bld'&&o.lm&&o.a>600&&!/^KPS/.test(o.name)&&!o.mesh.userData.sign)add(o.name,o.x,o.z,(o.dtcH||o.h||12)+3,o,o.dtcH?'lm':'');
-    else if((o.kind==='kiosk'||o.kind==='stop')&&o.name)add(o.name,o.x,o.z,4,o)}}
+    else if((o.kind==='kiosk'||o.kind==='stop')&&o.name){add(o.name,o.x,o.z,4,o);const rt=o.kind==='stop'&&STOPRT[o.name.replace(/^Bus stop /,'')];
+      if(rt)for(const r of rt){const sp=document.createElement('span');sp.className='rt';sp.textContent=r;LMS[LMS.length-1].el.appendChild(sp)}}}}
 const PV=new THREE.Vector3();
 function placeLabels(){const me=world.me,lim=60+me.r*7;
   for(const l of LMS){if(l.o&&l.o.st){l.el.style.display='none';continue}if(l.o&&l.o.L){l.x=l.o.x;l.z=l.o.z}const far=Math.hypot(l.x-cam.position.x,l.z-(cam.position.z-cam.position.y*.8));
